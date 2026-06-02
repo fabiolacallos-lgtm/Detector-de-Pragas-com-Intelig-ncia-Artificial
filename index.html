@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Detector de Pragas IA - Agrinho 2026</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+    
+    <style>
+        body { font-family: 'Segoe UI', Arial, sans-serif; margin: 0; padding: 0; background-color: #f4f7f5; color: #333; }
+        header { background-color: #1b5e20; color: white; padding: 25px; text-align: center; }
+        .container { max-width: 600px; margin: 30px auto; padding: 0 20px; }
+        .card { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.06); text-align: center; }
+        h1, h2 { color: #1b5e20; margin-top: 0; }
+        header h1 { color: white; }
+        
+        .upload-area { border: 2px dashed #81c784; padding: 30px; border-radius: 8px; background: #f1f8f5; margin: 20px 0; cursor: pointer; }
+        .upload-area:hover { background: #e8f5e9; }
+        #input-foto { display: none; }
+        
+        #preview-imagem { max-width: 100%; max-height: 300px; border-radius: 8px; margin-top: 15px; display: none; }
+        
+        .btn-analisar { background-color: #2e7d32; color: white; border: none; padding: 12px 25px; border-radius: 6px; font-size: 16px; font-weight: bold; cursor: pointer; display: none; width: 100%; margin-top: 15px; }
+        .btn-analisar:hover { background-color: #1b5e20; }
+        
+        #resultado-box { margin-top: 25px; padding: 15px; background: #e8f5e9; border-left: 5px solid #2e7d32; border-radius: 4px; display: none; text-align: left; }
+        .barra-progresso { background: #cfd8dc; border-radius: 10px; height: 12px; width: 100%; margin-top: 5px; overflow: hidden; }
+        .progresso-preenchido { background: #2e7d32; height: 100%; width: 0%; transition: width 0.5s; }
+        footer { text-align: center; padding: 20px; color: #777; font-size: 0.9em; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Agro Forte, Futuro Sustentável</h1>
+        <p>Projeto Agrinho 2026</p>
+    </header>
+
+    <div class="container">
+        <div class="card">
+            <h2>🔍 Detector de Pragas Inteligente</h2>
+            <p>Tire uma foto ou faça o upload da folha da cultura (ex: milho ou soja) para analisar a saúde da planta em tempo real.</p>
+            
+            <div class="upload-area" onclick="document.getElementById('input-foto').click()">
+                <p>📸 Clique aqui para tirar foto ou enviar imagem</p>
+                <input type="file" id="input-foto" accept="image/*" onchange="mostrarPreview(event)">
+                <img id="preview-imagem" alt="Preview da folha">
+            </div>
+
+            <button id="btn-analisar" class="btn-analisar" onclick="analisarImagem()">Analisar Folha</button>
+
+            <div id="resultado-box">
+                <h3>📊 Diagnóstico da IA:</h3>
+                <div id="lista-predicoes"></div>
+                <p style="margin-top: 15px; font-size: 0.85em; color: #555;">*<em>Nota para a banca: Esta análise é feita de forma local e instantânea usando a biblioteca TensorFlow.js.</em></p>
+            </div>
+        </div>
+    </div>
+
+    <footer>
+        <p>&copy; 2026 - Desenvolvido pela Equipe de Inteligência Artificial do Agrinho</p>
+    </footer>
+
+    <script>
+      const URL_MODELO = "https://teachablemachine.withgoogle.com/models/vM-YmB4gq/";
+
+
+        let modelo, maxPrevisoes;
+
+        // Carrega o modelo de IA assim que a página abre
+        async function iniciarIA() {
+            const modelURL = URL_MODELO + "model.json";
+            const metadataURL = URL_MODELO + "metadata.json";
+            
+            // Carrega o modelo usando a biblioteca do Google
+            modelo = await tmImage.load(modelURL, metadataURL);
+            maxPrevisoes = modelo.getTotalClasses();
+            console.log("Modelo de IA carregado com sucesso!");
+        }
+
+        // Mostra a foto que o usuário escolheu na tela
+        function mostrarPreview(event) {
+            const input = event.target;
+            if (input.files && input.files[0]) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const img = document.getElementById('preview-imagem');
+                    img.src = e.target.result;
+                    img.style.display = 'inline-block';
+                    document.getElementById('btn-analisar').style.display = 'block';
+                    document.getElementById('resultado-box').style.display = 'none';
+                }
+                reader.readAsDataURL(input.files[0]);
+            }
+        }
+
+        // Executa a imagem dentro do modelo de Inteligência Artificial
+        async function analisarImagem() {
+            if (!modelo) {
+                alert("A IA ainda está carregando, por favor aguarde alguns segundos.");
+                return;
+            }
+            
+            const imagem = document.getElementById('preview-imagem');
+            // A mágica acontece aqui: a IA analisa os pixels da foto
+            const previsao = await modelo.predict(imagem);
+            
+            const listaPredicoes = document.getElementById('lista-predicoes');
+            listaPredicoes.innerHTML = ''; // Limpa resultados anteriores
+            
+            // Exibe os resultados na tela com barras de porcentagem
+            for (let i = 0; i < maxPrevisoes; i++) {
+                const nomeClasse = previsao[i].className;
+                const probabilidade = (previsao[i].probability * 100).toFixed(1);
+                
+                listaPredicoes.innerHTML += `
+                    <div style="margin-bottom: 10px;">
+                        <strong>${nomeClasse}:</strong> ${probabilidade}%
+                        <div class="barra-progresso">
+                            <div class="progresso-preenchido" style="width: ${probabilidade}%"></div>
+                        </div>
+                    </div>
+                `;
+            }
+            
+            document.getElementById('resultado-box').style.display = 'block';
+        }
+
+        // Inicializa o processo
+        iniciarIA();
+    </script>
+</body>
+</html>
